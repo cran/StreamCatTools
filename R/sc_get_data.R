@@ -27,7 +27,7 @@
 #'
 #' @param state Return metric information for COMIDs within a specific state. Use a state's abbreviation to
 #' query for a given state. One of \code{comid}, \code{county}, \code{state}, or \code{region} is required unless \code{conus='true'}. 
-#' If specified \emph{and valid}, \code{comid} and \code{county} are ignored. \emph{Case-sensitive}.
+#' If specified \emph{and valid}, \code{comid} and \code{county} are ignored. State abbreviations are case-insensitive.
 #' Syntax: state=<state1>,<state2>
 #'
 #' @param county Return metric information for COMIDs within a specific county.
@@ -55,6 +55,9 @@
 #' @param countOnly Return a CSV containing only the row count (ROWCOUNT) and the column
 #' count (COLUMNCOUNT) that the server expects to return in a request. The default value is false.
 #' Values: true|false
+#'
+#' @param validate Logical. If TRUE, validate supplied COMIDs using the upstream NLDI service before calling the StreamCat API.
+#' The default is FALSE to avoid external NLDI calls during routine data retrieval.
 #'
 #' @return A data frame of StreamCat metrics. If data are missing for all rows of a given metric, then the column for that metric will not exist. If data are missing for only some rows, then they will be specified with NA.
 #'
@@ -96,7 +99,8 @@ sc_get_data <- function(comid = NULL,
                         county = NULL,
                         region = NULL,
                         conus = NULL,
-                        countOnly = NULL) {
+                        countOnly = NULL,
+                        validate = FALSE) {
   # Base API URL.
   base_url <- 'https://api.epa.gov/StreamCat/streams/metrics'
   req <- httr2::request(base_url)
@@ -104,26 +108,33 @@ sc_get_data <- function(comid = NULL,
     stop('Must provide at a minimum valid comid, metric and aoi to the function')
   }
   # Collapse vectors into a single string separated by a comma.
-  if (!is.null(comid)){
-    # This handles numeric vectors, character vectors, lists, or "100,200,300" strings
-    comid_vec <- .parse_comids(comid)
-    
-    # Use your internal offline validator against the LakeCat COMID set (RDS from S3)
-    # Will stop() with a helpful message if any are invalid
-    is_valid_comid(comid_vec)
-    
+  state <- .normalize_state(state)
+  selector <- if (identical(tolower(as.character(conus)), "true")) "conus" else if (!is.null(region)) "region" else if (!is.null(state)) "state" else if (!is.null(county)) "county" else "comid"
+  selected <- switch(selector, region = region, state = state, county = county,
+                     conus = conus, comid = comid)
+  if (selector == "comid") {
+    comid_vec <- .sc_request_ids(comid)
+
+    if (isTRUE(validate)) {
+      is_valid_comid(comid_vec)
+    }
+
     # Collapse to the API's comma-separated form
     comid <- paste(comid_vec, collapse = ",")
-  # declare global variables to satisfy R CMD check where needed
-  
-
+    selected <- comid_vec
+  } else {
+    comid <- NULL
+    tokens <- trimws(unlist(strsplit(as.character(selected), ",", fixed = TRUE)))
+    if (selector == "region" && !all(grepl("^Region[0-9]{2}[A-Z]?$", tokens)))
+      stop("Invalid region: ", paste(tokens, collapse = ", "), ". Use full names such as 'Region01'.", call. = FALSE)
+    if (selector == "state" && !all(tokens %in% c(setdiff(datasets::state.abb, c("AK", "HI")), "DC")))
+      stop("Invalid StreamCat state: ", paste(tokens, collapse = ", "), ". Use a CONUS state abbreviation.", call. = FALSE)
+    if (selector == "county" && !all(grepl("^[0-9]{5}$", tokens)))
+      stop("Invalid county: ", paste(tokens, collapse = ", "), ". Use a five-digit county FIPS code.", call. = FALSE)
   }
   # Collapse other vectors into comma-separated strings
   metric <- paste(metric, collapse = ",")
   aoi <- paste(aoi, collapse = ",")
-  if (!is.null(state)){
-    state <- paste(state, collapse = ",")
-  }
   if (!is.null(county)){
     county <- paste(county, collapse = ",")
   }
@@ -162,7 +173,7 @@ sc_get_data <- function(comid = NULL,
   items = gsub("\n","",items)
   params <- sc_get_params(param='metric_names')
   if (metric != 'all' & !all(items %in% params)){
-    message("One or more of the provided metric names do not match the expected metric names in StreamCat.  Use sc_get_params(param='metric_names') to list valid metric names for StreamCat")
+    .metric_name_message("One or more of the provided metric names do not match the expected metric names in StreamCat.  Use sc_get_params(param='metric_names') to list valid metric names for StreamCat", setdiff(items, params))
   }
   header_data <- list(comid=comid,aoi=aoi,name=metric,
                       showareasqkm=showAreaSqKm,showpctfull=showPctFull,
@@ -185,28 +196,53 @@ sc_get_data <- function(comid = NULL,
     message("An error occurred during req_perform(); the service may be down or function parameters may be mis-specified: ", e$message)
     return(NULL)
   })
-  # Return a data frame if success
-  if (exists("df") && !is.null(df)){
-    # Return a data frame
-      if (is.null(countOnly)){
-        df <- df$items  |> 
-          dplyr::select(comid, dplyr::everything())
-        return(df)
-      } else return(df$items)
-    if (is.null(countOnly)){
-      df <- df$items  |> 
-        dplyr::select(comid, dplyr::everything())
-      return(df)
-    } else return(df$items)
+  if (is.null(df)) return(NULL)
+  .sc_metric_rows(df, selector, selected, countOnly)
+}
+
+.normalize_state <- function(state) {
+  if (is.null(state)) return(NULL)
+  tokens <- unlist(strsplit(as.character(state), ",", fixed = TRUE), use.names = FALSE)
+  paste(toupper(trimws(tokens)), collapse = ",")
+}
+
+.sc_request_ids <- function(x) {
+  x <- unlist(x, use.names = FALSE)
+  if (is.numeric(x)) x <- format(x, scientific = FALSE, trim = TRUE)
+  ids <- trimws(unlist(strsplit(as.character(x), ",", fixed = TRUE)))
+  bad <- is.na(ids) | !grepl("^[0-9]+$", ids)
+  if (!length(ids) || any(bad)) {
+    stop("Expected numeric COMID(s); invalid input: ",
+         paste(unique(ids[bad]), collapse = ", "), call. = FALSE)
   }
+  sub("^0+(?=[0-9])", "", ids, perl = TRUE)
+}
+
+.sc_metric_rows <- function(response, selector, selected, countOnly) {
+  if (!is.list(response) || !"items" %in% names(response))
+    stop("Unexpected StreamCat response: missing 'items'.", call. = FALSE)
+  rows <- response$items
+  label <- paste0(selector, " = ", paste(selected, collapse = ", "))
+  if (!length(rows) || (is.data.frame(rows) && !nrow(rows))) {
+    stop("No StreamCat records returned for ", label, ".", call. = FALSE)
+  }
+  if (identical(tolower(as.character(countOnly)), "true")) return(rows)
+  if (!is.data.frame(rows) || !"comid" %in% names(rows)) {
+    stop("StreamCat returned no usable metric rows for ", label,
+         ". Check the selector, metric and AOI.", call. = FALSE)
+  }
+  if (selector == "comid") {
+    missing <- setdiff(selected, .sc_request_ids(rows$comid))
+    if (length(missing)) warning("No StreamCat records returned for COMID(s): ",
+                                 paste(missing, collapse = ", "), call. = FALSE)
+  }
+  rows[c("comid", setdiff(names(rows), "comid"))]
 }
 
 
 #' @title Get NLCD Data
 #'
 #' @description
-#' `r lifecycle::badge("deprecated")`
-#' `sc_nlcd()` was renamed to `sc_get_nlcd()` to create a more consistent API.
 #' Function to retrieve all NLCD metrics for a given year using the StreamCat API.
 #'
 #' 
@@ -257,7 +293,7 @@ sc_get_data <- function(comid = NULL,
 #' @examples
 #' \dontrun{
 #' 
-#' df <- sc_get_nlcd(year='2001', aoi='cat',comid='179') # Will show a deprecation warning
+#' df <- sc_get_nlcd(year='2001', aoi='cat',comid='179')
 #' 
 #' df <- sc_get_nlcd(year='2001', aoi='cat',comid='179,1337,1337420')
 #'
@@ -284,27 +320,13 @@ sc_get_nlcd <- function(year = '2019',
                     region = NULL,
                     conus = NULL,
                     countOnly = NULL) {
-  # year must be a character string.
-  year_chr <-  as.character(year)
-  # split multiple years supplied as a single string into
-  # a vector of years.
-  year_vec <- unlist(strsplit(x = year_chr,
-                              split = ",|, "))
-  # Vector of valid NLCD years to check inputs against.
-  valid_years <- c('2001',
-                   '2004',
-                   '2006',
-                   '2008',
-                   '2011',
-                   '2013',
-                   '2016',
-                   '2019')
-  # Stop early if any of the year(s) supplied are not found in the valid
-  # years vec.
-  stopifnot(
-    "year must be a valid NLCD land cover year: 2001, 2004,
-         2006, 2008, 2011, 2013, or 2019" = any(year_vec %in% valid_years)
-  )
+  year_vec <- trimws(unlist(strsplit(as.character(year), ",", fixed = TRUE)))
+  valid_years <- c("2001", "2004", "2006", "2008", "2011", "2013", "2016", "2019")
+  invalid <- setdiff(year_vec, valid_years)
+  if (!length(year_vec) || length(invalid)) {
+    stop("Invalid NLCD year: ", if (length(invalid)) paste(invalid, collapse = ", ") else "<empty>",
+         ". Valid years: ", paste(valid_years, collapse = ", "), ".", call. = FALSE)
+  }
   # Vector of NLCD metric names.
   nlcd <- c(
     'pctmxfst',
@@ -349,7 +371,10 @@ sc_get_nlcd <- function(year = '2019',
   return(final_df)
 }
 
-#' @rdname sc_get_nlcd
+#' @title Deprecated alias for sc_get_nlcd
+#' @description Use \code{\link{sc_get_nlcd}} instead of \code{sc_nlcd}.
+#' @inheritParams sc_get_nlcd
+#' @inherit sc_get_nlcd return
 #' @keywords internal
 sc_nlcd <- function(year = '2019',
                     comid = NULL,
@@ -533,10 +558,11 @@ sc_get_nni <- function(year, aoi = NULL, comid = NULL,
                      collapse = ",",
                      recycle0 = TRUE)
   # Combine all NNI metrics
-  nni_mets_all <- paste0(nni_mets, ",", ndep_mets, ",", pdep_mets, ",", ww_mets)
+  bundles <- c(nni_mets, ndep_mets, pdep_mets, ww_mets)
+  nni_mets_all <- paste(bundles[nzchar(bundles)], collapse = ",")
   
   # Query the API.
-  final_df <- sc_get_data(
+  final_df <- .with_nni_catalog_check(sc_get_data(
     metric = nni_mets_all,
     aoi = aoi,
     comid = comid,
@@ -546,7 +572,7 @@ sc_get_nni <- function(year, aoi = NULL, comid = NULL,
     showPctFull = showPctFull,
     conus = conus,
     countOnly = countOnly
-  )
+  ))
   # End of function. Return a data frame
   return(final_df)
 }

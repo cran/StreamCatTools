@@ -1,8 +1,8 @@
 Package: StreamCatTools
 Type: Package
 Title: Tools for Working with 'StreamCat' and 'LakeCat' Data
-Version: 0.12.0
-Date: 2026-09-23
+Version: 0.12.1
+Date: 2026-12-13
 Authors@R: c(person(given = "Marc", 
                     family = "Weber", 
                     role = c("aut", "cre"), 
@@ -37,17 +37,10 @@ Authors@R: c(person(given = "Marc",
                     email = "bousquin.justin@epa.gov"),
              person(given = "Zachary",
                     family = "Smith",
+                    role = "ctb"),
+             person(given = "Paul",
+                    family = "Dziemiela",
                     role = "ctb"))
-Author: Marc Weber [aut, cre],
-  Ryan Hill [aut],
-  Selia Markley [aut],
-  Travis Hudson [aut],
-  Allen Brookes [aut],
-  David Rebhuhn [ctb],
-  Michael Dumelle [ctb],
-  Justin Bousquin [ctb],
-  Zachary Smith [ctb]
-Maintainer: Marc Weber <weber.marc@epa.gov>
 Description: Tools for using the 'StreamCat' and 'LakeCat' API and 
              interacting with the 'StreamCat' and 'LakeCat' database. 
              Convenience functions in the package wrap the API for 'StreamCat' 
@@ -55,7 +48,7 @@ Description: Tools for using the 'StreamCat' and 'LakeCat' API and
 Depends: R (>= 4.1.0)
 Imports: sf, hydrogeofetch, jsonlite, httr2, curl (>= 6.0.0),
         ggpattern, patchwork, cowplot, tigris, ggplot2, dplyr, tidyr,
-        stringr, tibble,
+        stringr, tibble
 Suggests: mapview, testthat, knitr, rmarkdown, devtools, xml2,
         magrittr, readr, purrr, lifecycle, tidyselect, DBI, duckdb,
         tictoc, stats, wk
@@ -66,7 +59,18 @@ BugReports: https://github.com/USEPA/StreamCatTools/issues
 VignetteBuilder: knitr
 License: MIT + file LICENSE
 NeedsCompilation: no
-Config/roxygen2/version: 8.1.0
-Packaged: 2026-10-02 19:15:33 UTC; mweber
+Config/roxygen2/version: 8.1.2
+Packaged: 2026-12-20 04:30:45 UTC; mwebe
+Author: Marc Weber [aut, cre],
+  Ryan Hill [aut],
+  Selia Markley [aut],
+  Travis Hudson [aut],
+  Allen Brookes [aut],
+  David Rebhuhn [ctb],
+  Michael Dumelle [ctb],
+  Justin Bousquin [ctb],
+  Zachary Smith [ctb],
+  Paul Dziemiela [ctb]
+Maintainer: Marc Weber <weber.marc@epa.gov>
 Repository: CRAN
-Date/Publication: 2026-10-02 19:50:09 UTC
+Date/Publication: 2026-12-20 04:50:02 UTC

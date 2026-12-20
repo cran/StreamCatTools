@@ -37,6 +37,20 @@ To view the vignette in RStudio, run
 vignette("StartHere", "StreamCatTools")
 ```
 
+### Usage example
+
+What percentage of the watershed upstream of a stream reach was cropland in 2019? This query uses the reach's NHDPlus identifier (`comid`) and requests the full watershed (`aoi = "ws"`):
+
+```r
+StreamCatTools::sc_get_data(comid = "179", metric = "pctcrop2019", aoi = "ws")
+```
+
+The result is a data frame with the reach identifier (`comid`) and the percentage of watershed area classified as cultivated crops (`pctcrop2019ws`). The query requires an internet connection.
+
+### Getting help
+
+For tutorials and worked examples, start with the [StreamCatTools articles](https://usepa.github.io/StreamCatTools/articles/index.html). To report a bug, use the [GitHub issue tracker](https://github.com/USEPA/StreamCatTools/issues) and include the R call, the error message, and your package version.
+
 ### Contributing
 Contributions to development of the package are welcome and encouraged. Please consider the following guidelines for contributing to `StreamCatTools`:
 
@@ -52,23 +66,23 @@ Contributions to development of the package are welcome and encouraged. Please c
 
 ### Recommended Citation:
 ```r
-citation(package = "StreamCatTools"")
+citation(package = "StreamCatTools")
 ```
 
 ```
 To cite package ‘StreamCatTools’ in publications use:
 
   Weber M, Hill R, Markley S, Hudson T, Brookes A (2026). _StreamCatTools:
-  StreamCatTools: Tools for Working with StreamCat and LakeCat Data_. R package
-  version 0.11.0, <https://usepa.github.io/StreamCatTools/>.
+  Tools for Working with 'StreamCat' and 'LakeCat' Data_. R package version
+  0.12.1, <https://usepa.github.io/StreamCatTools/>.
 
 A BibTeX entry for LaTeX users is
 
   @Manual{,
-    title = {StreamCatTools: StreamCatTools: Tools for Working with StreamCat and LakeCat Data},
+    title = {StreamCatTools: Tools for Working with 'StreamCat' and 'LakeCat' Data},
     author = {Marc Weber and Ryan Hill and Selia Markley and Travis Hudson and Allen Brookes},
     year = {2026},
-    note = {R package version 0.11.0},
+    note = {R package version 0.12.1},
     url = {https://usepa.github.io/StreamCatTools/},
   }
 ```
@@ -77,4 +91,4 @@ The United States Environmental Protection Agency (EPA) GitHub project code is p
 
 ## License
 
-This package is released under the MIT License. See [LICENSE.md](inst/LICENSE.md) for the full text.
+This package is released under the MIT License. See the LICENSE.md file in the package source for the full text.
