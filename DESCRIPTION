@@ -1,8 +1,8 @@
 Package: StreamCatTools
 Type: Package
 Title: Tools for Working with 'StreamCat' and 'LakeCat' Data
-Version: 0.12.1
-Date: 2026-12-13
+Version: 0.12.2
+Date: 2026-12-21
 Authors@R: c(person(given = "Marc", 
                     family = "Weber", 
                     role = c("aut", "cre"), 
@@ -60,7 +60,7 @@ VignetteBuilder: knitr
 License: MIT + file LICENSE
 NeedsCompilation: no
 Config/roxygen2/version: 8.1.2
-Packaged: 2026-12-20 04:30:45 UTC; mwebe
+Packaged: 2026-12-21 22:46:33 UTC; mweber
 Author: Marc Weber [aut, cre],
   Ryan Hill [aut],
   Selia Markley [aut],
@@ -73,4 +73,4 @@ Author: Marc Weber [aut, cre],
   Paul Dziemiela [ctb]
 Maintainer: Marc Weber <weber.marc@epa.gov>
 Repository: CRAN
-Date/Publication: 2026-12-20 04:50:02 UTC
+Date/Publication: 2026-12-22 08:50:21 UTC
